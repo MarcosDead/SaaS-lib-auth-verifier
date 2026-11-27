@@ -169,7 +169,7 @@ Hexagonal:
 ```
 authverifier.go            facade: New / NewPair / NewService
 core/
-  domain/{model,errs}      Claims, ServiceClaims, JWK/JWKS, erros de domínio
+  domain/{model,errs}      Claims, ServiceClaims, erros de domínio
   port/input               TokenVerifier, ServiceTokenVerifier
   port/output              KeySetProvider, TokenDecoder
   usecase                  VerifyUseCase, VerifyServiceUseCase

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/MarcosDead/SaaS-lib-auth-verifier/authverifier/servicetoken/response"
 )
 
 // renewMargin renova antes do vencimento para uma chamada não sair com um token
@@ -67,11 +69,6 @@ func (p *Provider) Token(ctx context.Context) (string, error) {
 	return token, nil
 }
 
-type tokenResponse struct {
-	AccessToken string `json:"access_token"`
-	ExpiresIn   int    `json:"expires_in"`
-}
-
 func (p *Provider) issue(ctx context.Context) (string, time.Duration, error) {
 	form := url.Values{"grant_type": {"client_credentials"}}
 	if p.cfg.Scope != "" {
@@ -95,7 +92,7 @@ func (p *Provider) issue(ctx context.Context) (string, time.Duration, error) {
 		return "", 0, fmt.Errorf("servicetoken: token endpoint respondeu %d", resp.StatusCode)
 	}
 
-	var issued tokenResponse
+	var issued response.TokenResponse
 	if err := json.UnmarshalRead(resp.Body, &issued); err != nil {
 		return "", 0, err
 	}

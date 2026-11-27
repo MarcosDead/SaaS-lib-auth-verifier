@@ -8,12 +8,12 @@ import (
 	"fmt"
 	"math/big"
 
-	"github.com/MarcosDead/SaaS-lib-auth-verifier/authverifier/core/domain/model"
+	"github.com/MarcosDead/SaaS-lib-auth-verifier/authverifier/adapter/output/jwks/response"
 )
 
 // parseKey aceita as chaves de assinatura que os emissores OIDC publicam:
 // OKP/Ed25519 (EdDSA) e RSA (RS256). Chaves de cifra (use=enc) ficam de fora.
-func parseKey(jwk model.JWK) (crypto.PublicKey, error) {
+func parseKey(jwk response.JWKResponse) (crypto.PublicKey, error) {
 	if jwk.Use == "enc" {
 		return nil, fmt.Errorf("encryption key %q", jwk.Kid)
 	}
@@ -27,7 +27,7 @@ func parseKey(jwk model.JWK) (crypto.PublicKey, error) {
 	}
 }
 
-func parseEd25519(jwk model.JWK) (ed25519.PublicKey, error) {
+func parseEd25519(jwk response.JWKResponse) (ed25519.PublicKey, error) {
 	if jwk.Crv != "Ed25519" {
 		return nil, fmt.Errorf("unsupported crv %q", jwk.Crv)
 	}
@@ -41,7 +41,7 @@ func parseEd25519(jwk model.JWK) (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(raw), nil
 }
 
-func parseRSA(jwk model.JWK) (*rsa.PublicKey, error) {
+func parseRSA(jwk response.JWKResponse) (*rsa.PublicKey, error) {
 	n, err := base64.RawURLEncoding.DecodeString(jwk.N)
 	if err != nil {
 		return nil, fmt.Errorf("decoding n: %w", err)

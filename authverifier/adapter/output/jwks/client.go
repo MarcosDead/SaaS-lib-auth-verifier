@@ -13,8 +13,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/MarcosDead/SaaS-lib-auth-verifier/authverifier/adapter/output/jwks/response"
 	"github.com/MarcosDead/SaaS-lib-auth-verifier/authverifier/core/domain/errs"
-	"github.com/MarcosDead/SaaS-lib-auth-verifier/authverifier/core/domain/model"
 )
 
 const (
@@ -178,7 +178,7 @@ func (c *Client) fetch(ctx context.Context) error {
 		return fmt.Errorf("JWKS response exceeds %d bytes", c.maxBytes)
 	}
 
-	var doc model.JWKS
+	var doc response.JWKSResponse
 	if err := json.Unmarshal(body, &doc); err != nil {
 		return fmt.Errorf("decoding JWKS: %w", err)
 	}

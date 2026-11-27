@@ -143,6 +143,20 @@ func (c *Client) refresh(ctx context.Context, force bool) {
 func (c *Client) fetch(ctx context.Context) error {
 	c.lastFetch.Store(time.Now().UnixNano())
 
+	body, etag, modified, err := c.download(ctx)
+	if err != nil || !modified {
+		return err // 304: cache permanece válido
+	}
+	keys, err := parseKeySet(body)
+	if err != nil {
+		return err
+	}
+	c.snap.Store(&snapshot{keys: keys, etag: etag})
+	return nil
+}
+
+// download busca o documento com If-None-Match. modified=false é o 304.
+func (c *Client) download(ctx context.Context) (body []byte, etag string, modified bool, err error) {
 	if c.requestTimeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, c.requestTimeout)
@@ -151,36 +165,40 @@ func (c *Client) fetch(ctx context.Context) error {
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.uri, nil)
 	if err != nil {
-		return err
+		return nil, "", false, err
 	}
-	if etag := c.snap.Load().etag; etag != "" {
-		req.Header.Set("If-None-Match", etag)
+	if current := c.snap.Load().etag; current != "" {
+		req.Header.Set("If-None-Match", current)
 	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return err
+		return nil, "", false, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusNotModified {
-		return nil // cache permanece válido
+		return nil, "", false, nil
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("JWKS endpoint returned status %d", resp.StatusCode)
+		return nil, "", false, fmt.Errorf("JWKS endpoint returned status %d", resp.StatusCode)
 	}
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, c.maxBytes+1))
+	body, err = io.ReadAll(io.LimitReader(resp.Body, c.maxBytes+1))
 	if err != nil {
-		return err
+		return nil, "", false, err
 	}
 	if int64(len(body)) > c.maxBytes {
-		return fmt.Errorf("JWKS response exceeds %d bytes", c.maxBytes)
+		return nil, "", false, fmt.Errorf("JWKS response exceeds %d bytes", c.maxBytes)
 	}
+	return body, resp.Header.Get("ETag"), true, nil
+}
 
+// parseKeySet lê as chaves de assinatura utilizáveis do documento JWKS.
+func parseKeySet(body []byte) (map[string]crypto.PublicKey, error) {
 	var doc response.JWKSResponse
 	if err := json.Unmarshal(body, &doc); err != nil {
-		return fmt.Errorf("decoding JWKS: %w", err)
+		return nil, fmt.Errorf("decoding JWKS: %w", err)
 	}
 
 	keys := make(map[string]crypto.PublicKey, len(doc.Keys))
@@ -193,11 +211,9 @@ func (c *Client) fetch(ctx context.Context) error {
 	}
 	if len(keys) == 0 {
 		// Não substituir um cache possivelmente bom por um vazio.
-		return fmt.Errorf("JWKS contained no usable signing keys")
+		return nil, fmt.Errorf("JWKS contained no usable signing keys")
 	}
-
-	c.snap.Store(&snapshot{keys: keys, etag: resp.Header.Get("ETag")})
-	return nil
+	return keys, nil
 }
 
 // singleFlight coalesce execuções concorrentes numa só: quem chega durante uma

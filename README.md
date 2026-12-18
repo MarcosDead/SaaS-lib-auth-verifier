@@ -20,6 +20,10 @@ Não conhece o provedor: qualquer emissor que publique JWKS e cumpra o
 - Cliente JWKS resiliente: cache local, refresh em background, **single-flight**,
   **cooldown anti-DOS** para `kid` desconhecido, `ETag`/`304`.
 - Stateless: a janela de revogação é o TTL do access token.
+- Token aceito fica em cache por até 1 min (ou até o `exp`, o que vier antes): a
+  mesma sessão não paga a assinatura e o parse a cada requisição (~58 µs para
+  ~0,7 µs). Só sucesso entra no cache, e chave removida do JWKS já levava até o
+  refresh (5 min) para valer.
 
 ## Contrato de claims
 
@@ -176,6 +180,7 @@ core/
 adapter/
   output/jwks              cliente JWKS resiliente (KeySetProvider)
   output/jwtdecoder        validação golang-jwt (TokenDecoder)
+  output/tokencache        cache dos tokens já validados (decora o TokenDecoder)
   input/{httpmw,ginmw}     middlewares
 servicetoken/              client_credentials com cache
 ```

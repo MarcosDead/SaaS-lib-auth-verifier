@@ -26,6 +26,7 @@ import (
 
 	"github.com/MarcosDead/SaaS-lib-auth-verifier/authverifier/adapter/output/jwks"
 	"github.com/MarcosDead/SaaS-lib-auth-verifier/authverifier/adapter/output/jwtdecoder"
+	"github.com/MarcosDead/SaaS-lib-auth-verifier/authverifier/adapter/output/tokencache"
 	"github.com/MarcosDead/SaaS-lib-auth-verifier/authverifier/core/port/input"
 	"github.com/MarcosDead/SaaS-lib-auth-verifier/authverifier/core/port/output"
 	"github.com/MarcosDead/SaaS-lib-auth-verifier/authverifier/core/usecase"
@@ -169,12 +170,13 @@ func decoderFor(client *jwks.Client, cfg Config, issuer, audience string) output
 	if len(algorithms) == 0 {
 		algorithms = []string{"EdDSA"}
 	}
-	return jwtdecoder.New(client, jwtdecoder.Config{
+	decoder := jwtdecoder.New(client, jwtdecoder.Config{
 		Issuer:     issuer,
 		Audience:   audience,
 		Algorithms: algorithms,
 		Leeway:     orDefault(cfg.Leeway, defaultLeeway),
 	})
+	return tokencache.NewVerifiedTokenCache(decoder, tokencache.Config{})
 }
 
 func orDefault(v, def time.Duration) time.Duration {

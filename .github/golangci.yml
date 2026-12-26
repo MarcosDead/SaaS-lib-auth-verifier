@@ -1,0 +1,60 @@
+# Regras do golangci-lint para todos os serviços Go. Estilo e arquitetura ficam
+# com o archlint; aqui entram erro ignorado, recurso não fechado e segurança.
+#
+# Regra desligada precisa dizer por quê. Exceção de uma linha só vai no código:
+#   //nolint:gosec // motivo
+version: "2"
+
+run:
+  build-tags: [integration]
+  relative-path-mode: wd
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
+    - nolintlint
+    - rowserrcheck
+    - sqlclosecheck
+
+  settings:
+    errcheck:
+      exclude-functions:
+        # Depois do Commit o Rollback sempre devolve ErrTxClosed.
+        - (github.com/jackc/pgx/v5.Tx).Rollback
+        # Só falha com chave repetida na tabela fixa da própria lib, no boot.
+        - github.com/go-playground/validator/v10/translations/en.RegisterDefaultTranslations
+    gosec:
+      excludes:
+        # Marca nome de constante e SQL que tenham "token" ou "password". Segredo
+        # de verdade é com o gitleaks, que olha o valor.
+        - G101
+        # O mesmo que o errcheck, sem as exceções dele.
+        - G104
+        # math/rand aqui é jitter de retry e de TTL, nunca segredo.
+        - G404
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+  exclusions:
+    presets:
+      # Close, Flush e escrita em stdout/stderr sem conferir o erro.
+      - std-error-handling
+    rules:
+      # Teste grava golden, monta servidor falso e ignora erro de limpeza.
+      - path: _test\.go
+        linters: [errcheck, gosec, bodyclose]
+      # DerivedID(x) != DerivedID(x) é o próprio teste: a função é determinística.
+      - path: _test\.go
+        linters: [staticcheck]
+        text: "^SA4000:"
+      # Sugestão de estilo, não defeito.
+      - linters: [staticcheck]
+        text: "^(QF|S1016)"
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

@@ -1,0 +1,57 @@
+# Gerado por SaaS-init-infrastructure/ci/gerar_workflows.sh: mude lá, não aqui.
+# Repositório público não enxerga os workflows do init, que é privado: aqui os passos são
+# completos. O golangci.yml vem copiado do init, também pelo gerador.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+# Push novo cancela a execução antiga: só o estado mais recente interessa.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  verificar:
+    name: Verificar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.x
+          check-latest: true
+      - name: Formato
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+          go mod tidy -diff
+      - name: Lint
+        if: ${{ !cancelled() }}
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: v2.16.0
+          args: --config .github/golangci.yml
+      - name: Vulnerabilidades
+        if: ${{ !cancelled() }}
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - name: Testes e cobertura
+        if: ${{ !cancelled() }}
+        env:
+          PISO_COBERTURA: "80"
+        run: |
+          go test -race -count=1 -covermode=atomic -coverpkg=./... -coverprofile="$RUNNER_TEMP/cobertura.out" ./...
+          go tool cover -func="$RUNNER_TEMP/cobertura.out" | awk -v piso="$PISO_COBERTURA" '
+            END { sub("%", "", $3); print "cobertura: " $3 "% (piso " piso "%)"; exit ($3 + 0 < piso + 0) }'

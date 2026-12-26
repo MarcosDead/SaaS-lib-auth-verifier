@@ -38,6 +38,7 @@ O que um emissor precisa entregar para os serviços funcionarem sem mudança:
 | `type_user` | `PF` ou `PJ` | — |
 | `platform` | `WEB` ou `MOBILE` | — |
 | `email` | e-mail da conta | — |
+| `sid` | id da sessão no emissor | — |
 | `scope` | livre | escopos concedidos, separados por espaço (RFC 9068) |
 | `azp` (ou `client_id`) | — | quem chama |
 
